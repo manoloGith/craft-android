@@ -25,6 +25,7 @@ pub mod ime;
 pub mod insets;
 pub mod keyboard;
 pub mod pointer;
+pub mod paper;
 pub mod protocol;
 pub mod shell;
 pub mod tabs;

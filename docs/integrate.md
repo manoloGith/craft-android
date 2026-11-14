@@ -75,6 +75,13 @@ fn android_main(app: AndroidApp) {
   hacer nada; si su interfaz copia HTML o imágenes, que lo haga con `android::clipboard`.
 - **Back** se convierte en la petición de cierre de egui: si la app la cancela para preguntar por
   cambios sin guardar, el diálogo aparece como en el escritorio.
+- **Papel oscuro en el tema oscuro**: `.on_theme_change(|app, oscuro| …)` avisa cuando la
+  interfaz pasa a oscuro o claro (al arrancar y al cambiar, también siguiendo al sistema). Todas
+  las apps usan la misma paleta (`paper::DARK_PAPER` `#1E1E1E`, `paper::LIGHT_INK` `#D6D6D6`) y la
+  misma regla (`paper::on_theme_change`): se pone con el tema oscuro si la página está en sus
+  colores originales, se quita con el claro si sigue puesto, y nunca pisa colores elegidos por el
+  usuario. Cada app lo aplica a su página (DexPdfCraft: los colores de lectura de PdfCraft,
+  `apps/dexpdfcraft/src/dark_paper.rs`).
 - **«Abrir con»**: `platform::events::opened()` devuelve las rutas locales nuevas; conviértelas en
   el evento de apertura de la app en cada frame.
 - **Imprimir**: `platform::print::print_pdf(bytes, título, carpeta)` abre el diálogo del sistema.

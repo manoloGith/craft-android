@@ -12,6 +12,8 @@
 //!   should write its crash recovery as soon as the user turns away.
 //! - **Copy, cut and paste** ([`crate::clipboard_keys`]): Ctrl+C, X and V from the activity
 //!   become egui's Copy, Cut and Paste with the system clipboard, and text egui copies goes to it.
+//! - **The theme** ([`Shell::on_theme_change`]): the app hears when the interface turns dark or
+//!   light, to put its documents on dark paper ([`crate::paper`]).
 //! - **Cursor, title and links** go to the activity on Android, where winit ignores them.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,6 +31,7 @@ pub fn request_close(ctx: Option<&egui::Context>) {
 
 type FocusLost<A> = Box<dyn FnMut(&mut A)>;
 type Title<A> = Box<dyn Fn(&A) -> String>;
+type ThemeChange<A> = Box<dyn FnMut(&mut A, bool)>;
 
 /// An app's `eframe::App`, made at home on Android. Build it with [`Shell::new`] and the
 /// optional hooks, and return it from the app creator instead of the app.
@@ -39,11 +42,14 @@ pub struct Shell<A: eframe::App> {
     log_pointer: u32,
     on_focus_lost: Option<FocusLost<A>>,
     title: Option<Title<A>>,
+    on_theme_change: Option<ThemeChange<A>>,
+    /// Whether the interface was dark last frame (`None` before the first).
+    dark: Option<bool>,
 }
 
 impl<A: eframe::App> Shell<A> {
     pub fn new(app: A) -> Self {
-        Shell { app, focused: true, log_pointer: 40, on_focus_lost: None, title: None }
+        Shell { app, focused: true, log_pointer: 40, on_focus_lost: None, title: None, on_theme_change: None, dark: None }
     }
 
     /// What to do when the window loses focus: the app's autosave or crash recovery (PdfCraft:
@@ -57,6 +63,15 @@ impl<A: eframe::App> Shell<A> {
     /// ignores egui's `ViewportCommand::Title`, so the app says it here.
     pub fn title(mut self, f: impl Fn(&A) -> String + 'static) -> Self {
         self.title = Some(Box::new(f));
+        self
+    }
+
+    /// What to do when the interface turns dark or light (`true`: dark), at start and whenever
+    /// it changes: the app's own choice, or the system's when it follows the system (Android's
+    /// dark mode, also in DeX). Meant for [`crate::paper`]: documents on dark paper in the dark
+    /// theme. Read from the colours egui draws with, so it is the theme the user sees.
+    pub fn on_theme_change(mut self, f: impl FnMut(&mut A, bool) + 'static) -> Self {
+        self.on_theme_change = Some(Box::new(f));
         self
     }
 
@@ -103,6 +118,13 @@ impl<A: eframe::App> eframe::App for Shell<A> {
             f(&mut self.app);
         }
         self.focused = focused;
+        let dark = ctx.global_style().visuals.dark_mode;
+        if self.dark != Some(dark) {
+            self.dark = Some(dark);
+            if let Some(f) = self.on_theme_change.as_mut() {
+                f(&mut self.app, dark);
+            }
+        }
         self.log_pointer_events(ctx);
         self.app.logic(ctx, frame);
     }
