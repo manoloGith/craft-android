@@ -138,3 +138,22 @@ La biblioteca ya declara `RestartActivity` (proceso `:restart`) y el `FileProvid
 
 El porqué de cada decisión (síntoma → causa → arreglo) está en el
 [PORTING-PROMPT de DexPdfCraft](https://github.com/manoloGith/DexPdfCraft/blob/main/docs/PORTING-PROMPT.md).
+
+## 6. Marcas y comunidad de la app original
+
+Una app portada lleva su propio nombre, así que no manda a la gente a la comunidad de la app
+original desde su interfaz principal. En todas las apps Dex:
+
+- **Sin botón de Discord en la barra de título.** Cada app de storytold dibuja su propia barra de
+  título, así que se quita en su fork, con una opción que por defecto deja la app como en upstream
+  (para que el commit se pueda rebasar y, si acaso, proponer). DexPdfCraft lo hace con
+  `Product.discord_button = false` (fork `manoloGith/pdfcraft`, rama `dexpdfcraft/android`:
+  `crates/ui-egui/src/product.rs` y `chrome.rs`). Los enlaces de Ayuda y de «Acerca de» se
+  quedan: dicen sobre qué está hecha la app.
+- **Sin logotipos de ArtCraft** (`docs/brand/` de cada upstream): son marcas que una versión
+  modificada debe quitar.
+- **«Acerca de»** presenta la app con su nombre y agradece a la app original.
+
+Busca en cada upstream `Discord` (y `discord.gg`) en la crate de interfaz antes de empezar: algunas
+lo tienen en la barra de título (PdfCraft) y otras solo en «Acerca de» (GridCraft).
+
