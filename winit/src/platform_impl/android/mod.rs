@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::collections::VecDeque;
 use std::hash::Hash;
 use std::marker::PhantomData;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -35,6 +35,26 @@ pub(crate) use crate::cursor::{
 pub(crate) use crate::icon::NoIcon as PlatformIcon;
 
 static HAS_FOCUS: AtomicBool = AtomicBool::new(true);
+
+/// Craft (W28): the system's light or dark mode, from the configuration's night mode (`uiMode`):
+/// 0 unknown, 1 light, 2 dark. The last one reported, so a change sends `ThemeChanged`.
+static THEME: AtomicU8 = AtomicU8::new(0);
+
+fn theme_of(app: &AndroidApp) -> Option<Theme> {
+    match app.config().ui_mode_night() {
+        ndk::configuration::UiModeNight::Yes => Some(Theme::Dark),
+        ndk::configuration::UiModeNight::No => Some(Theme::Light),
+        _ => None,
+    }
+}
+
+fn theme_code(theme: Option<Theme>) -> u8 {
+    match theme {
+        None => 0,
+        Some(Theme::Light) => 1,
+        Some(Theme::Dark) => 2,
+    }
+}
 
 /// DexPdfCraft (W-DEX3): the native window has existed (the first `Resumed` was sent).
 static WINDOW_CREATED: AtomicBool = AtomicBool::new(false);
@@ -296,6 +316,21 @@ impl<T: 'static> EventLoop<T> {
                     );
                 },
                 MainEvent::ConfigChanged { .. } => {
+                    // The system switched between light and dark (the activity declares
+                    // `uiMode` in configChanges, so it isn't recreated): tell the app.
+                    let theme = theme_of(&self.android_app);
+                    let code = theme_code(theme);
+                    if THEME.swap(code, Ordering::Relaxed) != code {
+                        if let Some(theme) = theme {
+                            callback(
+                                event::Event::WindowEvent {
+                                    window_id: window::WindowId(WindowId),
+                                    event: event::WindowEvent::ThemeChanged(theme),
+                                },
+                                self.window_target(),
+                            );
+                        }
+                    }
                     let monitor = MonitorHandle::new(self.android_app.clone());
                     let old_scale_factor = monitor.scale_factor();
                     let scale_factor = monitor.scale_factor();
@@ -804,7 +839,9 @@ impl ActiveEventLoop {
 
     #[inline]
     pub fn system_theme(&self) -> Option<Theme> {
-        None
+        let theme = theme_of(&self.app);
+        THEME.store(theme_code(theme), Ordering::Relaxed);
+        theme
     }
 
     #[cfg(feature = "rwh_06")]
@@ -1153,7 +1190,7 @@ impl Window {
     pub fn set_theme(&self, _theme: Option<Theme>) {}
 
     pub fn theme(&self) -> Option<Theme> {
-        None
+        theme_of(&self.app)
     }
 
     pub fn set_content_protected(&self, _protected: bool) {}
