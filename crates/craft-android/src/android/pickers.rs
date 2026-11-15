@@ -4,6 +4,7 @@
 //! was chosen to local mirrors (DocumentStore.kt, which writes saves back to the documents) and
 //! answers with a `picked` event carrying the id and the local paths. The future [`pick`] returns
 //! is meant to be awaited on a worker thread (rfd-style pickers are): it blocks until the answer.
+//! Apps that hand the interface its files themselves use [`pick_then`], which does that wait.
 //!
 //! Apps whose interface uses `rfd` connect it with the rfd shim (`crates/rfd-android-shim`):
 //! a `rfd::Backend` whose `pick` calls [`pick`] (see `docs/integrate.md`).
@@ -37,6 +38,44 @@ pub fn pick(kind: PickKind, title: Option<&str>, filters: &[(String, Vec<String>
     WAITING.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(id, tx);
     super::bridge::call("pick", &pick_request(id, kind, title, filters, file_name), None);
     Box::pin(async move { rx.recv().unwrap_or_default() })
+}
+
+/// Show the system picker and hand its answer to `then` on a worker thread (empty: cancelled),
+/// then wake the interface. For apps whose interface can't wait for the answer: a picker is
+/// another activity, and the activity's pause waits for the interface thread, so waiting on it
+/// would hang the app. Call it on the interface thread; `then` usually sends the paths through a
+/// channel the app reads on its next frame.
+pub fn pick_then(
+    kind: PickKind,
+    title: Option<&str>,
+    filters: &[(String, Vec<String>)],
+    file_name: Option<&str>,
+    then: impl FnOnce(Vec<PathBuf>) + Send + 'static,
+) {
+    wait(pick(kind, title, filters, file_name), then);
+}
+
+/// Wait for `picked` on a worker thread, hand the answer to `then`, then wake the interface.
+pub fn wait(picked: Picked, then: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
+    let spawned = std::thread::Builder::new().name("picker".into()).spawn(move || {
+        then(block_on(picked));
+        super::events::wake();
+    });
+    if let Err(e) = spawned {
+        log::error!("craft-android: picker thread: {e}");
+    }
+}
+
+/// [`pick`]'s futures block inside `poll` until the answer comes, so one poll is the whole wait.
+fn block_on<T>(future: impl Future<Output = T>) -> T {
+    let mut future = std::pin::pin!(future);
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    loop {
+        if let std::task::Poll::Ready(value) = future.as_mut().poll(&mut cx) {
+            return value;
+        }
+        std::thread::yield_now();
+    }
 }
 
 /// The activity's answer to request `id`.

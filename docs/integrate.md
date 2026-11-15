@@ -80,11 +80,34 @@ fn android_main(app: AndroidApp) {
   las apps usan la misma paleta (`paper::DARK_PAPER` `#1E1E1E`, `paper::LIGHT_INK` `#D6D6D6`) y la
   misma regla (`paper::on_theme_change`): se pone con el tema oscuro si la página está en sus
   colores originales, se quita con el claro si sigue puesto, y nunca pisa colores elegidos por el
-  usuario. Cada app lo aplica a su página (DexPdfCraft: los colores de lectura de PdfCraft,
-  `apps/dexpdfcraft/src/dark_paper.rs`).
+  usuario. Cada app lo aplica a su página, en su fork si hace falta, y solo al dibujar: el
+  documento, las exportaciones y la impresión no cambian. Ejemplos:
+  - DexPdfCraft: los colores de lectura de PdfCraft (`apps/dexpdfcraft/src/dark_paper.rs`).
+  - DexGridCraft: `theme::dark_paper` del fork, al pintar las celdas.
+  - DexDeckCraft: `RenderOpts::dark_paper` del fork, donde el renderizador crea los colores,
+    solo en diapositivas de fondo blanco y nunca dentro de formas o celdas de color.
+  - Las imágenes conservan sus colores en todas.
+  - Si el lienzo oscuro de la app es del mismo gris que el papel (`#1E1E1E`), la página necesita
+    un borde para no fundirse con él (DeckCraft).
 - **«Abrir con»**: `platform::events::opened()` devuelve las rutas locales nuevas; conviértelas en
   el evento de apertura de la app en cada frame.
+- **Selectores de archivos**: un selector es otra actividad, y la pausa de la actividad espera
+  al hilo de la interfaz. Si la interfaz espera la ruta en ese hilo (un `pick_open` que devuelve
+  la ruta, un `rfd::FileDialog::pick_file` sin shim), **la app se cuelga**. Hay que lanzar el
+  selector y recibir la respuesta más tarde: `platform::pickers::pick_then(tipo, título, filtros,
+  nombre, |rutas| …)` lo abre y llama al cierre en un hilo aparte (vacío: cancelado) y despierta a
+  la interfaz; el cierre suele mandar la ruta por un canal que la app lee en el siguiente frame.
+  Si la interfaz no tiene un camino así, se añade al fork un enganche genérico, apagado por
+  defecto:
+  - WordCraft ya lo tiene (`Services::file_dialog` responde por un canal).
+  - GridCraft: `Services::open_async` (de la versión web) y `Services::pick_save_async` (fork).
+  - DeckCraft: `Services::picked_later` (fork): `pick_open`/`pick_save` abren el selector y
+    devuelven `None`, y cuando llega la ruta DeckCraft vuelve a ejecutar lo que lo pidió.
+  - PdfCraft usa `rfd` de forma asíncrona, con el shim de `rfd`.
 - **Imprimir**: `platform::print::print_pdf(bytes, título, carpeta)` abre el diálogo del sistema.
+  Si la app imprime abriendo un PDF en el visor del sistema (`file://…pdf`, como DeckCraft),
+  quita ese `OutputCommand::OpenUrl` de la salida de egui tras `app.ui()` y manda el PDF a
+  `print_pdf` (DexDeckCraft, `DeckApp::ui`).
 - **Diagnóstico** (Ctrl+Mayús+D, «Diagnostics» en el menú del icono, informe al arrancar tras un
   fallo): solo en compilaciones depurables (APK de debug). Un release no muestra nada de eso, aunque
   sigue guardando el registro. Para cambiarlo, sobrescribe `diagnosticsEnabled()` en tu `MainActivity`.
