@@ -1,5 +1,5 @@
 # craft-android: craft-libs' craft-platform at 0a6e42b8, with the clipboard's offer on Android
-# (src/clipboard/offer/android.rs). See craft-android/vendor/README.md.
+# (src/clipboard/offer/android.rs). Made by scripts/vendor-craft-platform.py.
 [package]
 autotests = false
 name = "craft-platform"
@@ -43,7 +43,7 @@ craft-docpath = { version = "0.1.0", git = "https://github.com/storytold/craft-l
 craft-host = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "0a6e42b80bfd586aee6ee1144aa98cf1ea37a844" }
 craft-i18n = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "0a6e42b80bfd586aee6ee1144aa98cf1ea37a844" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1" }
 
 # Version eframe already pulls in; image data only (no default features beyond it).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
