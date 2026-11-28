@@ -21,6 +21,11 @@ exclude = ["upstream", "craft-android"]
 winit = { path = "craft-android/winit" }
 ```
 
+Si la app (o craft-libs, que usan las versiones nuevas de las apps de storytold) usa `rfd` o
+`arboard` fuera de su crate de interfaz, añade también los parches de `vendor/` (ver
+`vendor/README.md`) e instala los backends con `rfd::set_backend` y `arboard::set_backend`; los
+shims de `crates/` sirven solo para las apps que usan esas crates en un único sitio.
+
 La rev de egui/winit de upstream debe ser la de craft-android (egui `6d518fc`, winit `a517b38`).
 Si upstream la mueve, actualiza craft-android primero (los parches de `winit/PATCHES.md`).
 
@@ -90,7 +95,8 @@ fn android_main(app: AndroidApp) {
   - Si el lienzo oscuro de la app es del mismo gris que el papel (`#1E1E1E`), la página necesita
     un borde para no fundirse con él (DeckCraft).
 - **«Abrir con»**: `platform::events::opened()` devuelve las rutas locales nuevas; conviértelas en
-  el evento de apertura de la app en cada frame.
+  el evento de apertura de la app en cada frame. Si la app recibe los archivos por un canal (el
+  `FileIntake` de craft-libs), `platform::events::on_open(|rutas| …)` se los entrega al llegar.
 - **Selectores de archivos**: un selector es otra actividad, y la pausa de la actividad espera
   al hilo de la interfaz. Si la interfaz espera la ruta en ese hilo (un `pick_open` que devuelve
   la ruta, un `rfd::FileDialog::pick_file` sin shim), **la app se cuelga**. Hay que lanzar el
@@ -103,7 +109,8 @@ fn android_main(app: AndroidApp) {
   - GridCraft: `Services::open_async` (de la versión web) y `Services::pick_save_async` (fork).
   - DeckCraft: `Services::picked_later` (fork): `pick_open`/`pick_save` abren el selector y
     devuelven `None`, y cuando llega la ruta DeckCraft vuelve a ejecutar lo que lo pidió.
-  - PdfCraft usa `rfd` de forma asíncrona, con el shim de `rfd`.
+  - PdfCraft usa `rfd` de forma asíncrona (craft-libs' `FileService` y `AsyncFileDialog`), con
+    el `rfd` parcheado de `vendor/`.
 - **Imprimir**: `platform::print::print_pdf(bytes, título, carpeta)` abre el diálogo del sistema.
   Si la app imprime abriendo un PDF en el visor del sistema (`file://…pdf`, como DeckCraft),
   quita ese `OutputCommand::OpenUrl` de la salida de egui tras `app.ui()` y manda el PDF a

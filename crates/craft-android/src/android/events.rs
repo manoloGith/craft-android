@@ -7,6 +7,27 @@ static CONTEXT: OnceLock<egui::Context> = OnceLock::new();
 /// Documents opened with the app ("Open with", "Share") not yet handed to the interface.
 static OPENED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+type OnOpen = Box<dyn Fn(Vec<String>) + Send + Sync>;
+/// Where documents opened with the app go as they arrive, when the app gave one ([`on_open`]).
+static ON_OPEN: OnceLock<OnOpen> = OnceLock::new();
+
+/// Hand the documents opened with the app ("Open with", "Share", a drop) to `f` as they arrive,
+/// as local paths, on the thread the activity calls from, and those that came before at once.
+/// For apps that take files through a channel (craft-libs' `FileIntake`: `|paths| sender.open(..)`)
+/// rather than polling [`opened`]. Once per process.
+pub fn on_open(f: impl Fn(Vec<String>) + Send + Sync + 'static) {
+    if ON_OPEN.set(Box::new(f)).is_err() {
+        log::warn!("craft-android: on_open was already set");
+        return;
+    }
+    let waiting = opened();
+    if !waiting.is_empty()
+        && let Some(f) = ON_OPEN.get()
+    {
+        f(waiting);
+    }
+}
+
 /// Called once the interface exists.
 pub fn set_context(ctx: egui::Context) {
     let _ = CONTEXT.set(ctx);
@@ -34,6 +55,10 @@ pub fn dispatch(op: &str, json: &str) {
         "open" => {
             let paths = crate::protocol::parse_open(json);
             log::info!("craft-android: {} document(s) opened with the app", paths.len());
+            if let Some(f) = ON_OPEN.get() {
+                f(paths);
+                return;
+            }
             OPENED.lock().unwrap_or_else(PoisonError::into_inner).extend(paths);
             if let Some(ctx) = CONTEXT.get() {
                 ctx.request_repaint();
