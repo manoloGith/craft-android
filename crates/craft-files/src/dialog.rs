@@ -983,42 +983,52 @@ impl FileDialog {
     fn footer(&mut self, ui: &mut Ui, pal: &Palette, width: f32) -> Outcome {
         let mut out = Outcome::Pending;
         ui.add_space(12.0);
-        ui.allocate_ui_with_layout(vec2(width, 34.0), Layout::left_to_right(Align::Center), |ui| {
+        // Right to left: the buttons and the type filter keep their room whatever the filter's
+        // text (an app with many extensions), and the name takes what is left.
+        ui.allocate_ui_with_layout(vec2(width, 34.0), Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing = vec2(10.0, 0.0);
             ui.add_space(16.0);
-            let buttons_w = 120.0 + 130.0 + 20.0;
-            let filter_w = if self.req.mode.folders() || width < 620.0 { 0.0 } else { 250.0 };
-            ui.label(RichText::new(t("name")).color(pal.weak));
-            let name_w = (ui.available_width() - buttons_w - filter_w - 30.0).max(80.0);
-            let edit = ui.add_enabled(!self.req.mode.folders(), egui::TextEdit::singleline(&mut self.name).desired_width(name_w));
-            if self.focus_name {
-                edit.request_focus();
-                self.focus_name = false;
-            }
-            if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+            let primary = egui::Button::new(RichText::new(self.primary_label()).color(Color32::WHITE).strong()).fill(ACCENT);
+            if ui.add_sized([130.0, 32.0], primary).clicked() {
                 out = self.primary();
             }
+            if ui.add_sized([120.0, 32.0], egui::Button::new(t("cancel"))).clicked() {
+                out = Outcome::Cancelled;
+            }
+            let filter_w = if self.req.mode.folders() || width < 620.0 { 0.0 } else { (width * 0.26).clamp(170.0, 280.0) };
             if filter_w > 0.0 {
-                let selected = self.filters.get(self.filter).map(|(n, e)| label_of(n, e)).unwrap_or_default();
+                let full = self.filters.get(self.filter).map(|(n, e)| label_of(n, e)).unwrap_or_default();
                 let before = self.filter;
-                egui::ComboBox::from_id_salt("craft_files_filter").selected_text(selected).width(filter_w - 20.0).show_ui(ui, |ui| {
-                    for (k, (name, exts)) in self.filters.iter().enumerate() {
-                        ui.selectable_value(&mut self.filter, k, label_of(name, exts));
-                    }
-                });
+                egui::ComboBox::from_id_salt("craft_files_filter")
+                    .selected_text(shorten(&full, filter_w - 36.0))
+                    .width(filter_w)
+                    .show_ui(ui, |ui| {
+                        for (k, (name, exts)) in self.filters.iter().enumerate() {
+                            ui.selectable_value(&mut self.filter, k, label_of(name, exts));
+                        }
+                    })
+                    .response
+                    .on_hover_text(full);
                 if self.filter != before && self.req.mode == Mode::Save && !self.name.trim().is_empty() {
                     // Save: the name takes the new type's extension.
                     let stem = self.name.trim().rsplit_once('.').map_or(self.name.trim(), |(s, _)| s).to_owned();
                     self.name = save_name(&stem, self.exts());
                 }
             }
-            if ui.add_sized([120.0, 32.0], egui::Button::new(t("cancel"))).clicked() {
-                out = Outcome::Cancelled;
-            }
-            let primary = egui::Button::new(RichText::new(self.primary_label()).color(Color32::WHITE).strong()).fill(ACCENT);
-            if ui.add_sized([130.0, 32.0], primary).clicked() {
-                out = self.primary();
-            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing = vec2(10.0, 0.0);
+                ui.add_space(16.0);
+                ui.label(RichText::new(t("name")).color(pal.weak));
+                let name_w = (ui.available_width() - 4.0).max(60.0);
+                let edit = ui.add_enabled(!self.req.mode.folders(), egui::TextEdit::singleline(&mut self.name).desired_width(name_w));
+                if self.focus_name {
+                    edit.request_focus();
+                    self.focus_name = false;
+                }
+                if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                    out = self.primary();
+                }
+            });
         });
         ui.add_space(10.0);
         ui.allocate_ui_with_layout(vec2(width, 26.0), Layout::left_to_right(Align::Center), |ui| {
@@ -1048,6 +1058,18 @@ fn label_of(name: &str, exts: &[String]) -> String {
     }
     let pats: Vec<String> = exts.iter().take(6).map(|e| format!("*.{}", e.trim_start_matches('.'))).collect();
     format!("{name} ({})", pats.join(", "))
+}
+
+/// `text` cut with "…" to about `width` points (13-point text), so a long filter name never
+/// widens the dialog.
+fn shorten(text: &str, width: f32) -> String {
+    let max = ((width / 6.6) as usize).max(8);
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let mut cut: String = text.chars().take(max.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
 }
 
 /// The x positions of the list's columns (from its left edge).
@@ -1143,6 +1165,15 @@ mod tests {
         assert_eq!(save_name("Hoja", &exts(&["xlsx", "xls"])), "Hoja.xlsx");
         assert_eq!(save_name("notas.txt", &exts(&["*"])), "notas.txt");
         assert_eq!(save_name("  ", &exts(&["pdf"])), "");
+    }
+
+    #[test]
+    fn a_long_filter_is_cut_to_its_room() {
+        let long = "PDF, imágenes y texto (*.pdf, *.png, *.jpg, *.jpeg, *.tif, *.tiff)";
+        let short = shorten(long, 200.0);
+        assert!(short.chars().count() < long.chars().count());
+        assert!(short.ends_with('…'));
+        assert_eq!(shorten("PDF (*.pdf)", 200.0), "PDF (*.pdf)");
     }
 
     #[test]

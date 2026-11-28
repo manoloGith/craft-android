@@ -51,10 +51,21 @@ impl eframe::App for Demo {
 fn main() -> eframe::Result {
     let root = sample();
     let save = std::env::args().nth(1).as_deref() == Some("save");
+    let many = std::env::args().nth(2).as_deref() == Some("many");
     let req = Request {
         mode: if save { Mode::Save } else { Mode::Open },
         title: None,
-        filters: vec![("Documentos PDF".into(), vec!["pdf".into()])],
+        filters: if many {
+            // As PdfCraft's Open asks: PDF, then images and text it converts, with many extensions.
+            let convertible = ["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx", "txt", "text"];
+            vec![
+                ("PDF, imágenes y texto".into(), std::iter::once("pdf").chain(convertible).map(String::from).collect()),
+                ("PDF".into(), vec!["pdf".into()]),
+                ("Imágenes y texto (convertidos a PDF)".into(), convertible.iter().map(|e| (*e).to_owned()).collect()),
+            ]
+        } else {
+            vec![("Documentos PDF".into(), vec!["pdf".into()])]
+        },
         file_name: save.then(|| "Informe final".to_owned()),
         directory: Some(root.join("Documents").join("Trabajo")),
     };
@@ -68,7 +79,7 @@ fn main() -> eframe::Result {
         access: true,
         other_location: true,
     };
-    let options = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1280.0, 800.0]), ..Default::default() };
+    let options = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([std::env::var("DEMO_W").ok().and_then(|v| v.parse().ok()).unwrap_or(1280.0), std::env::var("DEMO_H").ok().and_then(|v| v.parse().ok()).unwrap_or(800.0)]), ..Default::default() };
     eframe::run_native("craft-files demo", options, Box::new(move |cc| {
         let dialog = FileDialog::new(req, places);
         egui_extras_less_fonts(&cc.egui_ctx);
