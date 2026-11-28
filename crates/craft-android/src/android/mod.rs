@@ -7,6 +7,7 @@ mod bridge;
 pub mod clipboard;
 pub mod desktop;
 pub mod events;
+pub mod file_dialog;
 pub mod pickers;
 pub mod print;
 
@@ -84,6 +85,7 @@ pub fn start(app: &AndroidApp, config: &Config) -> Option<Started> {
             set_var(variable, dir.as_os_str());
         }
     }
+    file_dialog::init(&data);
     Some(Started { data_dir: data })
 }
 

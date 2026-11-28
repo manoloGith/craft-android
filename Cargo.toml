@@ -5,7 +5,7 @@
 # upstream) and points winit at this repository's `winit/` (storytold's winit plus W-DEX1..3).
 [workspace]
 resolver = "3"
-members = ["crates/craft-android", "crates/rfd-android-shim", "crates/arboard-android-shim"]
+members = ["crates/craft-android", "crates/craft-files", "crates/rfd-android-shim", "crates/arboard-android-shim"]
 exclude = ["winit", "vendor"]
 
 [workspace.package]

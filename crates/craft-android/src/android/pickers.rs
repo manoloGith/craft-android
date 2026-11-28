@@ -1,4 +1,5 @@
-//! The Storage Access Framework's pickers, through CraftActivity, as local paths.
+//! The pickers: craft-android's desktop-style dialog ([`super::file_dialog`]), or the Storage
+//! Access Framework's, through CraftActivity, as local paths.
 //!
 //! A picker request gets an id and a channel; the activity shows the system picker, copies what
 //! was chosen to local mirrors (DocumentStore.kt, which writes saves back to the documents) and
@@ -26,18 +27,28 @@ static WAITING: Mutex<Option<HashMap<u64, Sender<Vec<PathBuf>>>>> = Mutex::new(N
 /// What a picker answers: the chosen documents or folders as local paths (empty: cancelled).
 pub type Picked = Pin<Box<dyn Future<Output = Vec<PathBuf>> + Send>>;
 
-/// Show the system picker. `filters`: (name, extensions without the dot); `file_name`: Save's
-/// suggested name. Call it on the UI thread; await the answer elsewhere.
+/// Show a picker: craft-android's desktop-style dialog ([`super::file_dialog`]) on Android 11 and
+/// later, else the system picker. `filters`: (name, extensions without the dot); `file_name`:
+/// Save's suggested name. Call it from any thread; await the answer off the interface thread.
 pub fn pick(kind: PickKind, title: Option<&str>, filters: &[(String, Vec<String>)], file_name: Option<&str>) -> Picked {
     if !super::bridge::available() {
         log::warn!("craft-android: no activity for the picker");
         return Box::pin(async { Vec::new() });
     }
-    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = channel();
+    if super::file_dialog::enabled() {
+        super::file_dialog::request(kind, title, filters, file_name, tx);
+    } else {
+        system_picker(kind, title, filters, file_name, tx);
+    }
+    Box::pin(async move { rx.recv().unwrap_or_default() })
+}
+
+/// The Storage Access Framework's picker, answering `tx` with local mirrors of what was chosen.
+pub(crate) fn system_picker(kind: PickKind, title: Option<&str>, filters: &[(String, Vec<String>)], file_name: Option<&str>, tx: Sender<Vec<PathBuf>>) {
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     WAITING.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(id, tx);
     super::bridge::call("pick", &pick_request(id, kind, title, filters, file_name), None);
-    Box::pin(async move { rx.recv().unwrap_or_default() })
 }
 
 /// Show the system picker and hand its answer to `then` on a worker thread (empty: cancelled),
@@ -92,6 +103,7 @@ pub(crate) fn complete(id: u64, paths: Vec<PathBuf>) {
 /// A new activity: pickers the old one was showing will never be answered, so cancel them (the
 /// apps show one picker at a time and would otherwise wait for ever).
 pub(crate) fn cancel_all() {
+    super::file_dialog::cancel_all();
     let waiting = WAITING.lock().unwrap_or_else(PoisonError::into_inner).take().unwrap_or_default();
     for (_, tx) in waiting {
         let _ = tx.send(Vec::new());

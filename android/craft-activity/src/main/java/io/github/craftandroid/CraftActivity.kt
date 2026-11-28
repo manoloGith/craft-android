@@ -529,11 +529,38 @@ open class CraftActivity : GameActivity() {
             "title" -> { setWindowTitle(args.getString("title")); null }
             "finish" -> { runOnUiThread { finishAndRemoveTask() }; null }
             "restart" -> { runOnUiThread { restartInFreshProcess() }; null }
+            "sdk" -> android.os.Build.VERSION.SDK_INT.toString().toByteArray()
+            "storage_access" -> (if (hasStorageAccess()) "1" else "0").toByteArray()
+            "request_storage_access" -> { runOnUiThread { requestStorageAccess() }; null }
             else -> { Log.w(TAG, "bridge: unknown operation $op"); null }
         }
     } catch (e: Exception) {
         Log.w(TAG, "bridge: $op failed", e)
         null
+    }
+
+    /**
+     * Whether the app may read and write every file (Android 11's "access to all files"): the
+     * desktop-style Open / Save dialog lists the file system with it.
+     */
+    private fun hasStorageAccess(): Boolean =
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
+            android.os.Environment.isExternalStorageManager()
+
+    /** Open Android's page that gives this app access to all files (the dialog's "Allow access"). */
+    private fun requestStorageAccess() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
+        val own = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+        try {
+            startActivity(own)
+        } catch (e: Exception) {
+            Diag.log("all files access page: ${e.javaClass.simpleName}")
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (e2: Exception) {
+                toast(getString(R.string.craft_open_failed))
+            }
+        }
     }
 
     /** Show the system picker for a request from the rfd shim (see `Kind` in its Rust code). */

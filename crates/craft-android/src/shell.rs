@@ -131,6 +131,9 @@ impl<A: eframe::App> eframe::App for Shell<A> {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.app.ui(ui, frame);
+        // craft-android's Open / Save dialog, over the app, when a picker was asked for.
+        #[cfg(target_os = "android")]
+        crate::android::file_dialog::show(ui.ctx());
         // On Android, winit ignores the cursor and the title, and opening links needs an Intent.
         #[cfg(target_os = "android")]
         {

@@ -33,6 +33,7 @@ fn android_main(app: AndroidApp) {
 | Ruta | Qué es |
 |---|---|
 | `crates/craft-android` | Crate Rust: `Shell<A: eframe::App>` (entrada de la actividad, Back = cerrar, autoguardado al perder el foco, cursor, título, enlaces), `android::start` (entorno `HOME`/XDG/`LANG`, pánicos, diagnóstico, assets, ejes de la rueda), puente JNI, selectores SAF, portapapeles, impresión, «Abrir con» |
+| `crates/craft-files` | El aspecto de archivos que comparten las apps Dex (iconos, paleta y tipos de archivo de DexFiles) y el diálogo de abrir y guardar de escritorio que sustituye al selector de Android |
 | `crates/rfd-android-shim`, `crates/arboard-android-shim` | Sustitutos de `rfd` y `arboard` con un backend instalable (Android) que en el resto de sistemas reexportan las crates reales |
 | `winit/` | winit de storytold (rev `a517b38`) con los parches W-DEX1 (ratón), W-DEX2 (Destroy) y W-DEX3 (eventos antes de la ventana): [`winit/PATCHES.md`](winit/PATCHES.md) |
 | `android/craft-activity` | Biblioteca Android (Kotlin): `CraftActivity : GameActivity` con documentos SAF (`DocumentStore`), portapapeles, impresión, ratón y teclado, teclado en pantalla, insets, arrastrar y soltar, ciclo de vida (`RestartActivity`) y diagnóstico (`Diag`) |

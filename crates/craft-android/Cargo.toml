@@ -16,6 +16,8 @@ egui = "0.37"
 eframe = { version = "0.37", default-features = false, features = ["glow"] }
 log = "0.4"
 serde_json = "1"
+# The shared files UI: the desktop-style Open / Save dialog shown in place of the Android picker.
+craft-files = { path = "../craft-files" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { version = "0.30", default-features = false, features = ["android-game-activity"] }

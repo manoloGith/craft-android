@@ -1,0 +1,23 @@
+[package]
+name = "craft-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "The files UI the Dex apps share: DexFiles' file icons, palette and file kinds, and a desktop-style Open/Save dialog in egui"
+
+[lints]
+workspace = true
+
+[dependencies]
+egui = "0.37"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# The free and total space of a volume (the dialog's sidebar), as DexFiles reads it.
+fs4 = "1"
+
+[dev-dependencies]
+# The demo window (examples/dialog_demo.rs).
+eframe = { version = "0.37", default-features = false, features = ["glow", "x11", "default_fonts"] }

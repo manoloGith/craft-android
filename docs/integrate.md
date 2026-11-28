@@ -187,3 +187,21 @@ original desde su interfaz principal. En todas las apps Dex:
 Busca en cada upstream `Discord` (y `discord.gg`) en la crate de interfaz antes de empezar: algunas
 lo tienen en la barra de título (PdfCraft) y otras solo en «Acerca de» (GridCraft).
 
+## 7. Diálogo de abrir y guardar
+
+En Android 11 y posteriores, `pickers::pick` (y con él el `rfd` parcheado y `pick_then`) abre el
+diálogo de craft-android (`crates/craft-files`) en lugar del selector de Android: barra lateral
+(favoritos, carpetas recientes, almacenamiento interno y tarjetas con su espacio), ruta en migas
+de pan con atrás, adelante y subir, lista o cuadrícula con columnas, vista previa, nombre, filtro
+de tipos y teclado de escritorio. Lo dibuja el `Shell` sobre la app; las rutas que devuelve son
+reales y la app las lee y escribe directamente.
+
+- Necesita **acceso a todos los archivos**: el permiso `MANAGE_EXTERNAL_STORAGE` va en el
+  manifiesto de `craft-activity`, y la primera vez el diálogo ofrece abrir la página de Android
+  que lo concede. Sin él, o en «Otra ubicación…» (Drive, documentos de otras apps), se usa el
+  selector de Android como antes.
+- Android 10 no tiene ese acceso: allí se usa siempre el selector de Android.
+- Una app que prefiera el selector de Android llama a `android::file_dialog::set_enabled(false)`.
+- Para verlo sin dispositivo: `cargo run -p craft-files --example dialog_demo -- open|save`.
+- El aspecto (iconos, paleta, tipos de archivo) es el de DexFiles, que usa la misma crate.
+

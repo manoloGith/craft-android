@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Merged into the app's manifest. The app declares its own MainActivity (a CraftActivity) with
      android.app.lib_name, configChanges, the DeX layout and its intent filters. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- craft-android's Open / Save dialog lists the file system: Android 11's access to all
+         files, which the user gives once in Android's settings (the dialog asks). Without it the
+         Android picker is used. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <application>
         <!-- Restarts the app in a fresh process when Android reuses one it has already run in. -->
         <activity
